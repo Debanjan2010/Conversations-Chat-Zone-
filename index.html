@@ -8,6 +8,15 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+  // Check if Firebase loaded properly
+  if (typeof firebase === 'undefined') {
+    document.addEventListener('DOMContentLoaded', function() {
+      document.getElementById('authError').textContent = 'Failed to load Firebase. Check your connection and disable ad blockers.';
+      document.getElementById('authError').classList.add('show');
+    });
+  }
+</script>
 <style>
 :root {
   --bg-primary: #0f0f14;
@@ -594,14 +603,118 @@ body {
 .sidebar-footer a { color: var(--accent); text-decoration: none; font-weight: 500; }
 .sidebar-footer a:hover { text-decoration: underline; }
 
-@media (max-width: 768px) {
-  .sidebar { width: 100%; position: absolute; z-index: 10; height: 100%; }
-  .sidebar.hidden { display: none; }
-  .users-panel { display: none !important; }
-  .msg-content { max-width: 85%; }
-  .back-btn { display: flex !important; }
-}
 .back-btn { display: none; }
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.overlay.show { display: block; opacity: 1; }
+
+@media (max-width: 900px) {
+  .users-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 280px;
+    height: 100%;
+    z-index: 20;
+    box-shadow: var(--shadow);
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+    display: flex;
+  }
+  .users-panel.show {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .auth-card { padding: 28px 24px; }
+  .auth-logo i { font-size: 36px; }
+  .auth-logo h1 { font-size: 22px; }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 15;
+    transform: translateX(0);
+    transition: transform 0.25s ease;
+  }
+  .sidebar.hidden {
+    transform: translateX(-100%);
+  }
+  .chat-main { width: 100%; }
+
+  .users-panel {
+    width: 260px;
+  }
+
+  .msg-content { max-width: 88%; }
+  .back-btn { display: flex !important; }
+
+  .messages { padding: 12px 12px; }
+  .msg-input-area { padding: 10px 12px; }
+  .msg-input-wrap { padding: 6px 10px; }
+  .chat-header { padding: 12px 16px; }
+  .chat-header-left h3 { font-size: 15px; }
+  .sidebar-header { padding: 12px 16px; }
+  .sidebar-header h2 { font-size: 18px; }
+  .user-profile { padding: 12px 16px; }
+  .rooms-header { padding: 10px 16px; }
+
+  .emoji-picker {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: 50vh;
+    border-radius: 16px 16px 0 0;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .emoji-grid { max-height: 40vh; }
+
+  .sidebar-footer { font-size: 10px; padding: 10px 16px; }
+}
+
+@media (max-width: 480px) {
+  .auth-card { padding: 20px 16px; border-radius: 16px; }
+  .auth-logo i { font-size: 32px; }
+  .auth-logo h1 { font-size: 20px; }
+  .auth-logo p { font-size: 12px; }
+  .form-group input { padding: 10px 12px 10px 36px; font-size: 13px; }
+  .btn-primary, .btn-secondary { padding: 10px; font-size: 13px; }
+  .auth-tabs { margin-bottom: 16px; }
+
+  .messages { padding: 8px 8px; }
+  .msg-content { max-width: 92%; padding: 8px 12px; font-size: 13px; }
+  .msg-input-area { padding: 8px 8px; }
+  .msg-input-wrap input { font-size: 13px; }
+  .chat-header { padding: 10px 12px; }
+  .chat-header-left { gap: 8px; }
+  .sidebar-header { padding: 10px 12px; }
+  .user-profile { padding: 10px 12px; }
+  .user-info .name { font-size: 13px; }
+  .room-item { padding: 8px 10px; }
+  .room-name { font-size: 13px; }
+  .online-count { font-size: 11px; }
+  .sidebar-footer { font-size: 9px; padding: 8px 12px; }
+
+  .emoji-picker { padding: 10px; }
+  .emoji-btn { width: 32px; height: 32px; font-size: 18px; }
+  .emoji-grid { gap: 2px; }
+
+  .users-panel { width: 100%; }
+}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; }
@@ -714,6 +827,9 @@ body {
     </div>
     <div class="sidebar-footer">
       <span>Created by <a href="#">Debanjan Ghosh</a></span>
+      <div style="margin-top:6px; font-size:10px; color:var(--text-muted); border-top:1px solid var(--border); padding-top:6px;">
+        This chat is for fun &amp; friendly conversation only. No hate speech, harassment, or illegal content.
+      </div>
     </div>
   </div>
 
@@ -755,6 +871,9 @@ body {
     </div>
   </div>
 
+  <!-- Overlay for mobile -->
+  <div class="overlay" id="overlay" onclick="closeMobilePanels()"></div>
+
   <!-- Users Panel -->
   <div class="users-panel" id="usersPanel">
     <div class="users-header">
@@ -783,8 +902,49 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+let auth = null;
+let db = null;
+let firebaseReady = false;
+
+function initFirebase() {
+  if (typeof firebase === 'undefined') {
+    setTimeout(initFirebase, 100);
+    return;
+  }
+  try {
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.database();
+    firebaseReady = true;
+    onFirebaseReady();
+  } catch(e) {
+    console.error('Firebase init error:', e);
+  }
+}
+initFirebase();
+
+function onFirebaseReady() {
+  // Auth state listeners
+  auth.onAuthStateChanged(user => {
+    if (user) {
+      currentUser = user;
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('chatScreen').classList.add('active');
+      setupUser(user);
+      loadRoom(currentRoom);
+    } else {
+      currentUser = null;
+      document.getElementById('authScreen').style.display = 'flex';
+      document.getElementById('chatScreen').classList.remove('active');
+    }
+  });
+
+  auth.onAuthStateChanged(user => {
+    if (user) {
+      listenToTyping();
+    }
+  });
+}
 
 // ============================================================
 //  STATE
@@ -853,6 +1013,7 @@ function getInitials(name) {
 
 async function handleLogin(e) {
   e.preventDefault();
+  if (!auth) { showAuthError('Firebase not loaded. Please refresh.'); return; }
   const email = document.getElementById('loginEmail').value;
   const password = document.getElementById('loginPassword').value;
   const btn = document.getElementById('loginBtn');
@@ -870,6 +1031,7 @@ async function handleLogin(e) {
 
 async function handleRegister(e) {
   e.preventDefault();
+  if (!auth) { showAuthError('Firebase not loaded. Please refresh.'); return; }
   const name = document.getElementById('regName').value;
   const email = document.getElementById('regEmail').value;
   const password = document.getElementById('regPassword').value;
@@ -880,9 +1042,8 @@ async function handleRegister(e) {
   try {
     const cred = await auth.createUserWithEmailAndPassword(email, password);
     await cred.user.updateProfile({ displayName: name });
-    await db.ref('users/' + cred.user.uid).set({
+    await db.ref('users/' + cred.user.uid).update({
       name,
-      email,
       createdAt: Date.now()
     });
   } catch(err) {
@@ -908,25 +1069,14 @@ async function handleLogout() {
     db.ref('users/' + currentUser.uid + '/typing/' + currentRoom).set(false);
   }
   await auth.signOut();
-  if (messageListener) { messageListener.off(); messageListener = null; }
+  if (messageListener) {
+    messageListener.ref.off('child_added', messageListener.callback);
+    messageListener = null;
+  }
 }
 
-auth.onAuthStateChanged(user => {
-  if (user) {
-    currentUser = user;
-    document.getElementById('authScreen').style.display = 'none';
-    document.getElementById('chatScreen').classList.add('active');
-    setupUser(user);
-    loadRoom(currentRoom);
-  } else {
-    currentUser = null;
-    document.getElementById('authScreen').style.display = 'flex';
-    document.getElementById('chatScreen').classList.remove('active');
-  }
-});
-
 function setupUser(user) {
-  const name = user.displayName || user.email || 'Anonymous';
+  const name = user.displayName || (user.email ? user.email.split('@')[0] : 'Anonymous');
   document.getElementById('userName').textContent = name;
   document.getElementById('userEmail').textContent = user.isAnonymous ? 'Guest' : user.email;
   document.getElementById('userAvatar').querySelector('span').textContent = getInitials(name);
@@ -949,7 +1099,10 @@ function switchRoom(room) {
   const name = document.querySelector(`.room-item[data-room="${room}"] .room-name`).textContent;
   document.getElementById('chatRoomName').textContent = '# ' + name;
 
-  if (messageListener) { messageListener.off(); messageListener = null; }
+  if (messageListener) {
+    messageListener.ref.off('child_added', messageListener.callback);
+    messageListener = null;
+  }
   document.getElementById('messages').innerHTML = '';
   typingUsers = {};
   updateTyping();
@@ -959,15 +1112,19 @@ function switchRoom(room) {
   }
 
   loadRoom(room);
-  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.add('hidden');
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.add('hidden');
+    document.getElementById('overlay').classList.remove('show');
+  }
 }
 
 function loadRoom(room) {
   const msgRef = db.ref('rooms/' + room + '/messages').limitToLast(100);
-  messageListener = msgRef.on('child_added', snap => {
+  const callback = msgRef.on('child_added', snap => {
     const msg = snap.val();
     appendMessage(msg);
   });
+  messageListener = { ref: msgRef, callback };
 
   listenToOnlineUsers();
 }
@@ -979,7 +1136,7 @@ function appendMessage(msg) {
   const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   if (msg.system) {
-    container.innerHTML += `<div class="system-msg">${msg.text}</div>`;
+    container.innerHTML += `<div class="system-msg">${escapeHtml(msg.text)}</div>`;
   } else {
     const div = document.createElement('div');
     div.className = `msg-group ${isSelf ? 'msg-self' : 'msg-other'}`;
@@ -1072,8 +1229,11 @@ function updateTyping() {
 // ============================================================
 //  ONLINE USERS
 // ============================================================
+let onlineListener = null;
 function listenToOnlineUsers() {
-  db.ref('users').on('value', snap => {
+  if (onlineListener) { onlineListener.ref.off('value', onlineListener.callback); }
+  const usersRef = db.ref('users');
+  const callback = snap => {
     onlineUsers = {};
     snap.forEach(child => {
       const user = child.val();
@@ -1083,7 +1243,9 @@ function listenToOnlineUsers() {
     });
     updateOnlineCount();
     renderUsersList();
-  });
+  };
+  usersRef.on('value', callback);
+  onlineListener = { ref: usersRef, callback };
 }
 
 function updateOnlineCount() {
@@ -1112,7 +1274,16 @@ function renderUsersList() {
 //  UI TOGGLES
 // ============================================================
 function toggleUsers() {
-  document.getElementById('usersPanel').classList.toggle('show');
+  const panel = document.getElementById('usersPanel');
+  const overlay = document.getElementById('overlay');
+  panel.classList.toggle('show');
+  if (window.innerWidth <= 900) {
+    if (panel.classList.contains('show')) {
+      overlay.classList.add('show');
+    } else {
+      overlay.classList.remove('show');
+    }
+  }
 }
 
 function toggleTheme() {
@@ -1125,6 +1296,13 @@ function toggleTheme() {
 
 function showSidebar() {
   document.getElementById('sidebar').classList.remove('hidden');
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeMobilePanels() {
+  document.getElementById('sidebar').classList.add('hidden');
+  document.getElementById('usersPanel').classList.remove('show');
+  document.getElementById('overlay').classList.remove('show');
 }
 
 // Load saved theme
@@ -1132,12 +1310,6 @@ const savedTheme = localStorage.getItem('chat_theme') || 'dark';
 document.documentElement.setAttribute('data-theme', savedTheme);
 document.getElementById('themeIcon').className = savedTheme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
 
-// Listen to typing when auth changes
-auth.onAuthStateChanged(user => {
-  if (user) {
-    listenToTyping();
-  }
-});
 </script>
 </body>
 </html>
